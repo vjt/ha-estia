@@ -406,6 +406,20 @@ async def test_hvac_off_by_hand_is_left_alone(
     assert thermostat.setpoint == 20.0
 
 
+async def test_schedule_again_switches_thermostat_back_on(
+    hass: HomeAssistant, entry: MockConfigEntry, thermostat: FakeThermostat
+) -> None:
+    thermostat.set(HVACMode.OFF, None, Context())
+    await hass.async_block_till_done()
+    assert mode(hass, entry) == Mode.OFF
+    assert is_on(hass, entry, EntityKey.SCHEDULE)
+
+    await switch(hass, entry, EntityKey.SCHEDULE, True)
+    assert thermostat.hvac == HVACMode.HEAT
+    assert thermostat.setpoint == 20.0
+    assert mode(hass, entry) == Mode.HOME
+
+
 async def test_knobs_apply_at_once(
     hass: HomeAssistant,
     entry: MockConfigEntry,

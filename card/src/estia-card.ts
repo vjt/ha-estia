@@ -480,7 +480,9 @@ export class EstiaCard extends LitElement {
     const scheduleOn = e.schedule !== null && this.hass.states[e.schedule]?.state === "on";
     const scheduled = scheduleOn && mode !== "boost" && mode !== "off";
     const boosting = mode === "boost";
-    const off = mode === "off";
+    // Thermostat off with the schedule on is not "All off": Scheduled is the
+    // way back, so neither choice is shown as active.
+    const off = mode === "off" && !scheduleOn;
     const action = (
       active: boolean,
       icon: string,

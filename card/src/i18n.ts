@@ -77,7 +77,7 @@ const EN: Strings = {
   allOff: "All off",
   pausedInfo:
     "Schedule off: Estia leaves the thermostat alone and keeps the temperature you set, with no end. Slots, away and preheat are ignored until you choose Scheduled again.",
-  offInfo: "Heating off: the thermostat is off and Estia does not touch it.",
+  offInfo: "Heating off: the thermostat is off and Estia does not touch it. Scheduled switches it back on.",
   scheduled: "Scheduled",
   boost: "Boost",
   boostUntil: (time) => `Boost: maximum until ${time}, then back to before`,
@@ -145,7 +145,7 @@ const IT: Strings = {
   allOff: "Spegni tutto",
   pausedInfo:
     "Programma spento: Estia non tocca il termostato e tiene la temperatura che hai impostato, senza scadenza. Fasce, fuori casa e preriscaldo sono ignorati finché non scegli di nuovo Pianificato.",
-  offInfo: "Riscaldamento spento: il termostato è spento ed Estia non lo tocca.",
+  offInfo: "Riscaldamento spento: il termostato è spento ed Estia non lo tocca. Pianificato lo riaccende.",
   scheduled: "Pianificato",
   boost: "Massimo",
   boostUntil: (time) => `Massimo fino alle ${time}, poi torna com'era`,

@@ -386,12 +386,16 @@ class EstiaRuntime:
 
     async def async_set_schedule_enabled(self, enabled: bool) -> None:
         """Off: leave the thermostat alone. On (from off): switch it back to
-        heat if it was off, drop the hold, apply now and announce it."""
+        heat if it was off, drop the hold, apply now and announce it. On
+        (already on): end any boost and switch the thermostat back to heat
+        if it was off."""
         if not enabled:
             await self._async_update(schedule_enabled=False, boost=None)
             return
         if self.state.schedule_enabled:
-            # Already on: choosing it again ends a boost, if any.
+            # Already on: choosing it again ends a boost, if any, and switches
+            # a thermostat left off back to heat, so the slots apply again.
+            await self._async_heat_on()
             await self._async_update(boost=None)
             return
         await self._async_heat_on()
