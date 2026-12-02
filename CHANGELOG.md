@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- **Scheduled brings back a thermostat switched off by hand.** With the
+  schedule on and the thermostat switched off outside Estia (by hand, an app,
+  an automation), the card marked *All off* and choosing *Scheduled* did
+  nothing: the schedule switch was already on, so it only ended a boost. The
+  thermostat stayed off and the house unheated, with no way back from the
+  card. Choosing *Scheduled* now switches the thermostat back to heat and the
+  schedule applies at once; the card marks *All off* only when the schedule is
+  off too.
+
 ## 0.4.4 — 2026-11-25
 
 ### Fixed

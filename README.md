@@ -41,6 +41,7 @@ of the hearth.
   by hand ends it.
 - **Thermostat off**: while the thermostat is off, the schedule does not touch
   it (mode *Off*); when it is switched back on, the schedule applies at once.
+  Choosing *Scheduled* switches it back on.
 
 Nothing here is specific to one brand of thermostat. The integration has no
 dependencies besides Home Assistant (and pydantic, which Home Assistant
@@ -140,7 +141,9 @@ entity: sensor.heating_mode
 ```
 
 - **Scheduled / Boost / All off**: one choice at a time; choosing one undoes
-  the others. Scheduled off keeps the current temperature with no end.
+  the others. Scheduled off keeps the current temperature with no end. With
+  the thermostat switched off by hand and the schedule on, none is marked:
+  choosing Scheduled switches the thermostat back on.
 - The header shows the mode and, while a manual hold or a boost runs, until
   when.
 - **Schedule**: a row of profile chips (today's profile marked with a dot) to
