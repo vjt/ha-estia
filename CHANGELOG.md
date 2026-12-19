@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- **Vacation mode.** A *Vacation* switch and a *Vacation setpoint* (14 °C to
+  start with), for when the house stays empty for days; the away setpoint
+  stays the one for an ordinary empty house. While vacation is on, its
+  setpoint wins over the slots, away, preheat, manual holds and a paused
+  schedule, and a setpoint changed by hand is put back; Boost and the
+  thermostat being off still win over it. It drops any manual hold, so
+  switching it off brings back exactly what the schedule says. The mode
+  sensor reports `vacation` (and `estia_mode_changed` fires with it, the
+  vacation setpoint as `target`), so automations can switch it and follow it.
+  Existing schedules start with vacation off.
+
 ## 0.4.5 — 2026-12-02
 
 ### Fixed
