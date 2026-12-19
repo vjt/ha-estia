@@ -25,14 +25,16 @@ as "Vesta"; renamed because `portbusy/ha-vesta` already owns the
   pushes `climate.set_temperature`, fires events, schedules the next
   wakeup (`async_track_point_in_time`) and listens to state changes
   (`async_track_state_change_event`).
-- **Persistence**: everything mutable (profiles and week, schedule/preheat
-  switches, away setpoint/delay, preheat radius, hold) is one Pydantic
+- **Persistence**: everything mutable (profiles and week, schedule/preheat/
+  vacation switches, away setpoint/delay, preheat radius, vacation setpoint,
+  hold) is one Pydantic
   model `Settings` stored in the config entry **options**, written with
   `async_update_entry` (no update listener: no reload on change).
   Entry **data** holds the wiring: climate, presence, proximity
   sensors. Parsed into Pydantic models at the boundary.
-- **Entities are thin views** on the runtime: switch (schedule,
-  preheat), number (away setpoint, away delay, preheat radius), sensor
+- **Entities are thin views** on the runtime: switch (schedule, boost,
+  vacation, preheat), number (away setpoint, away delay, preheat radius,
+  vacation setpoint), sensor
   (mode, enum; profiles/week/today's profile/active slot/hold/target/wiring
   in attributes), button (resume, all off). No per-slot entities.
 - **Services** (`estia.set_slot`, `add_slot`, `remove_slot` with a
@@ -101,6 +103,12 @@ as "Vesta"; renamed because `portbusy/ha-vesta` already owns the
   away/paused/hold (not over hvac off); expiry or switching it off restores
   what was before (`Boost.then_off` / `then_setpoint`); a manual dial
   change, Scheduled or All off end it without restoring.
+- **Vacation** (vjt 2026-12-19): a switch and its own setpoint (initially
+  14 °C), meant to be driven by automations; the away setpoint stays the
+  empty-house one. Precedence: hvac off, boost, **vacation**, paused, away,
+  hold, slots. It clears the hold, so off = the decision without it; a dial
+  changed by hand on vacation is put back at once, schedule on or paused.
+  `next_wakeup` wakes only for a boost's end while it is on.
 - **Card actions** Scheduled / Boost / All off are one choice; Scheduled off
   = mode `paused`, labelled "Manual (no expiry)". Settings are read-only
   until *Edit* (no listeners, no touch capture outside edit mode).

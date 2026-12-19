@@ -39,6 +39,15 @@ of the hearth.
   schedule says, even with the house empty; then back to what was before
   (thermostat off, the previous setpoint, or the schedule). Turning the dial
   by hand ends it.
+- **Vacation**: a switch with its own setpoint (default 14 °C), for when the
+  house stays empty for days; the away setpoint stays the one for an ordinary
+  empty house. While vacation is on, its setpoint wins over the slots, away,
+  preheat, manual holds and a paused schedule; a setpoint changed by hand is
+  put back. Only Boost and the thermostat being off win over it, and when a
+  boost ends the vacation setpoint comes back. It drops any manual hold, so
+  switching it off brings back exactly what the schedule says. Switch it by
+  hand or from an automation (see the
+  [example](#example-automations)).
 - **Thermostat off**: while the thermostat is off, the schedule does not touch
   it (mode *Off*); when it is switched back on, the schedule applies at once.
   Choosing *Scheduled* switches it back on.
@@ -79,13 +88,15 @@ The presence and proximity sensors can be changed later with *Reconfigure*.
 
 | Entity | |
 |---|---|
-| `sensor.<name>_mode` | `home`, `away`, `preheat`, `manual`, `boost`, `paused` (manual with no expiry) or `off`. Its attributes carry the profiles (each with its slots, sorted by start), the week, today's profile, the active slot, the hold expiry and the target: this is what the card reads. |
+| `sensor.<name>_mode` | `home`, `away`, `preheat`, `manual`, `boost`, `vacation`, `paused` (manual with no expiry) or `off`. Its attributes carry the profiles (each with its slots, sorted by start), the week, today's profile, the active slot, the hold expiry and the target: this is what the card reads. |
 | `switch.<name>_schedule` | Schedule on/off. |
 | `switch.<name>_boost` | Boost on/off (ends by itself after two hours). |
+| `switch.<name>_vacation` | Vacation on/off. |
 | `switch.<name>_preheat_on_the_way_home` | Preheat on/off. |
 | `number.<name>_away_setpoint` | Setpoint while the house is empty (default 16 °C). |
 | `number.<name>_away_delay` | Minutes the house must be empty before the away setpoint applies (default 10). |
 | `number.<name>_preheat_radius` | Preheat radius in km (default 20). |
+| `number.<name>_vacation_setpoint` | Setpoint while vacation is on (default 14 °C). |
 | `button.<name>_return_to_schedule` | Drop the manual hold. |
 | `button.<name>_all_off` | Stop the schedule and switch the thermostat off. |
 
@@ -177,7 +188,8 @@ What this means today:
 - **Nothing is shared.** The presence and proximity sensors are chosen again
   for each entry, and changing the away delay in one does not change the
   others.
-- **No house-wide controls.** *All off* and *Boost* act on one thermostat.
+- **No house-wide controls.** *All off*, *Boost* and *Vacation* act on one
+  thermostat.
 - **One sidebar item per thermostat**, titled after its device.
 - **Events carry `config_entry_id`.** The example automations below fire
   for every thermostat; filter on `config_entry_id` (the mode sensor's
@@ -252,6 +264,31 @@ changes, so the two messages stay side by side:
       data:
         title: Heating resumed
         message: Schedule active again, {{ trigger.event.data.target }} °C.
+```
+
+**Vacation from a calendar**, an example rather than one of the author's:
+vacation on when an event with "vacation" in its title starts, off when it
+ends.
+
+```yaml
+- alias: Heating - vacation from the calendar
+  mode: queued
+  triggers:
+    - trigger: calendar
+      event: start
+      entity_id: calendar.family
+      id: "on"
+    - trigger: calendar
+      event: end
+      entity_id: calendar.family
+      id: "off"
+  conditions:
+    - condition: template
+      value_template: "{{ 'vacation' in trigger.calendar_event.summary | lower }}"
+  actions:
+    - action: "switch.turn_{{ trigger.id }}"
+      target:
+        entity_id: switch.heating_vacation
 ```
 
 With [more than one thermostat](#more-than-one-thermostat), add the entry to

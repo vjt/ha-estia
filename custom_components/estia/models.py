@@ -46,7 +46,8 @@ class StoredState(BaseModel):
     """Entry options: everything the user and the schedule change at runtime.
 
     `mode` is the last decided mode, kept so that a restart does not announce
-    a mode change that did not happen.
+    a mode change that did not happen. `vacation_enabled` puts the thermostat at
+    `vacation_setpoint` over the schedule, presence, preheat and holds.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -59,6 +60,8 @@ class StoredState(BaseModel):
     away_setpoint: float
     away_delay_min: int
     preheat_radius_km: float
+    vacation_enabled: bool
+    vacation_setpoint: float
     hold_until: datetime | None
     boost: Boost | None
     mode: Mode | None

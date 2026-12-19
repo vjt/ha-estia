@@ -28,8 +28,8 @@ export interface CardConfig {
   title?: string;
 }
 
-export type Mode = "home" | "away" | "preheat" | "manual" | "boost" | "paused" | "off";
-export const MODES: readonly Mode[] = ["home", "away", "preheat", "manual", "boost", "paused", "off"];
+export type Mode = "home" | "away" | "preheat" | "manual" | "boost" | "vacation" | "paused" | "off";
+export const MODES: readonly Mode[] = ["home", "away", "preheat", "manual", "boost", "vacation", "paused", "off"];
 
 export interface Slot {
   id: string;

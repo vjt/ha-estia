@@ -37,6 +37,7 @@ from custom_components.estia.const import (
     INITIAL_AWAY_DELAY_MIN,
     INITIAL_AWAY_SETPOINT,
     INITIAL_PROFILE_ID,
+    INITIAL_VACATION_SETPOINT,
     Attr,
     EntityKey,
     Field,
@@ -71,7 +72,9 @@ PLATFORMS = {
     EntityKey.SCHEDULE: "switch",
     EntityKey.PREHEAT: "switch",
     EntityKey.BOOST: "switch",
+    EntityKey.VACATION: "switch",
     EntityKey.AWAY_SETPOINT: "number",
+    EntityKey.VACATION_SETPOINT: "number",
     EntityKey.AWAY_DELAY: "number",
     EntityKey.PREHEAT_RADIUS: "number",
     EntityKey.RESUME: "button",
@@ -766,12 +769,17 @@ async def test_schedule_ends_boost(
 
 
 def legacy_entry(minor_version: int) -> MockConfigEntry:
-    """An entry as 1.1 (no boost) or 1.2 (boost, plain slots) stored it."""
+    """An entry as 1.1 (no boost), 1.2 (boost, plain slots) or 1.3 (profiles,
+    no vacation) stored it."""
     current = make_entry(())
     options = {
-        key: value for key, value in current.options.items() if key not in ("profiles", "week")
+        key: value
+        for key, value in current.options.items()
+        if key not in ("vacation_enabled", "vacation_setpoint")
     }
-    options["slots"] = current.options["profiles"][0]["slots"]
+    if minor_version < 3:
+        del options["profiles"], options["week"]
+        options["slots"] = current.options["profiles"][0]["slots"]
     if minor_version < 2:
         del options["boost"]
     return MockConfigEntry(
@@ -800,7 +808,7 @@ async def test_migrates_slots_to_one_profile_for_every_day(
     legacy.add_to_hass(hass)
     assert await hass.config_entries.async_setup(legacy.entry_id)
     await hass.async_block_till_done()
-    assert legacy.minor_version == 3
+    assert legacy.minor_version == 4
     assert legacy.options["boost"] is None
     assert "slots" not in legacy.options
     state = StoredState.model_validate(legacy.options)
@@ -810,3 +818,171 @@ async def test_migrates_slots_to_one_profile_for_every_day(
     assert [slot.model_dump(mode="json") for slot in state.profiles[0].slots] == old_slots
     assert state.week == (INITIAL_PROFILE_ID,) * 7
     assert thermostat.setpoint == 20.0
+
+
+@pytest.mark.parametrize("minor_version", [1, 2, 3])
+async def test_migrates_to_vacation_off(
+    hass: HomeAssistant,
+    thermostat: FakeThermostat,
+    freezer: FrozenDateTimeFactory,
+    minor_version: int,
+) -> None:
+    freezer.move_to(local(10, 0))
+    legacy = legacy_entry(minor_version)
+    legacy.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(legacy.entry_id)
+    await hass.async_block_till_done()
+    assert legacy.minor_version == 4
+    state = StoredState.model_validate(legacy.options)
+    assert state.vacation_enabled is False
+    assert state.vacation_setpoint == INITIAL_VACATION_SETPOINT
+    assert not is_on(hass, legacy, EntityKey.VACATION)
+    vacation_setpoint = hass.states.get(entity(hass, legacy, EntityKey.VACATION_SETPOINT))
+    assert vacation_setpoint is not None
+    assert float(vacation_setpoint.state) == INITIAL_VACATION_SETPOINT
+    assert thermostat.setpoint == 20.0
+
+
+# -- vacation ------------------------------------------------------------------
+
+
+def transitions(events: list[Event]) -> list[tuple[str, str, float | None]]:
+    return [
+        (e.data[Field.PREVIOUS_MODE], e.data[Field.MODE], e.data[Field.TARGET]) for e in events
+    ]
+
+
+async def test_vacation_holds_its_setpoint_whoever_comes_and_goes(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    thermostat: FakeThermostat,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    events = async_capture_events(hass, EstiaEvent.MODE_CHANGED)
+    await switch(hass, entry, EntityKey.VACATION, True)
+    assert is_on(hass, entry, EntityKey.VACATION)
+    assert mode(hass, entry) == Mode.VACATION
+    assert thermostat.setpoint == INITIAL_VACATION_SETPOINT
+
+    # The house empties: no away.
+    hass.states.async_set(PRESENCE, STATE_OFF)
+    await advance(hass, freezer, timedelta(minutes=INITIAL_AWAY_DELAY_MIN))
+    assert mode(hass, entry) == Mode.VACATION
+    # Someone near and heading home: no preheat.
+    hass.states.async_set(DISTANCE, "5", {ATTR_UNIT_OF_MEASUREMENT: UnitOfLength.KILOMETERS})
+    hass.states.async_set(DIRECTION, "towards")
+    await hass.async_block_till_done()
+    assert mode(hass, entry) == Mode.VACATION
+    # The next slot (16:00, 21 °C) starts: still the vacation setpoint.
+    await advance(hass, freezer, local(16, 0) - local(10, 10))
+    assert mode(hass, entry) == Mode.VACATION
+    assert thermostat.setpoint == INITIAL_VACATION_SETPOINT
+
+    # Off: what the schedule says without it, preheat here.
+    await switch(hass, entry, EntityKey.VACATION, False)
+    assert mode(hass, entry) == Mode.PREHEAT
+    assert thermostat.setpoint == 21.0
+    assert transitions(events) == [
+        (Mode.HOME, Mode.VACATION, INITIAL_VACATION_SETPOINT),
+        (Mode.VACATION, Mode.PREHEAT, 21.0),
+    ]
+
+
+async def test_vacation_survives_restart(
+    hass: HomeAssistant, entry: MockConfigEntry, thermostat: FakeThermostat
+) -> None:
+    await switch(hass, entry, EntityKey.VACATION, True)
+    events = async_capture_events(hass, EstiaEvent.MODE_CHANGED)
+    assert entry.options["vacation_enabled"] is True  # persisted
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert is_on(hass, entry, EntityKey.VACATION)
+    assert mode(hass, entry) == Mode.VACATION
+    assert thermostat.setpoint == INITIAL_VACATION_SETPOINT
+    assert events == []
+
+
+async def test_vacation_clears_the_hold(
+    hass: HomeAssistant, entry: MockConfigEntry, thermostat: FakeThermostat
+) -> None:
+    await by_hand(hass, thermostat, 23.0)
+    assert mode(hass, entry) == Mode.MANUAL
+    await switch(hass, entry, EntityKey.VACATION, True)
+    assert mode(hass, entry) == Mode.VACATION
+    assert thermostat.setpoint == INITIAL_VACATION_SETPOINT
+    assert runtime(entry).state.hold_until is None
+
+    # Back from vacation: the slot, not the old hold.
+    await switch(hass, entry, EntityKey.VACATION, False)
+    assert mode(hass, entry) == Mode.HOME
+    assert thermostat.setpoint == 20.0
+
+
+@pytest.mark.parametrize("schedule_on", [True, False])
+async def test_vacation_puts_back_its_setpoint_after_a_manual_change(
+    hass: HomeAssistant, entry: MockConfigEntry, thermostat: FakeThermostat, schedule_on: bool
+) -> None:
+    """Whatever the schedule switch: vacation wins over a paused schedule
+    and over a manual hold alike."""
+    await switch(hass, entry, EntityKey.SCHEDULE, schedule_on)
+    await switch(hass, entry, EntityKey.VACATION, True)
+    await by_hand(hass, thermostat, 23.0)
+    assert mode(hass, entry) == Mode.VACATION
+    assert thermostat.setpoint == INITIAL_VACATION_SETPOINT
+    assert runtime(entry).state.hold_until is None
+
+
+async def test_vacation_over_a_paused_schedule(
+    hass: HomeAssistant, entry: MockConfigEntry, thermostat: FakeThermostat
+) -> None:
+    await switch(hass, entry, EntityKey.SCHEDULE, False)
+    assert mode(hass, entry) == Mode.PAUSED
+    await switch(hass, entry, EntityKey.VACATION, True)
+    assert mode(hass, entry) == Mode.VACATION
+    assert thermostat.setpoint == INITIAL_VACATION_SETPOINT
+
+    # Off: paused again, which leaves the thermostat where it is.
+    await switch(hass, entry, EntityKey.VACATION, False)
+    assert mode(hass, entry) == Mode.PAUSED
+    assert thermostat.setpoint == INITIAL_VACATION_SETPOINT
+
+
+async def test_vacation_setpoint_applies_at_once(
+    hass: HomeAssistant, entry: MockConfigEntry, thermostat: FakeThermostat
+) -> None:
+    await switch(hass, entry, EntityKey.VACATION, True)
+    await hass.services.async_call(
+        NUMBER_DOMAIN,
+        SERVICE_SET_VALUE,
+        {ATTR_ENTITY_ID: entity(hass, entry, EntityKey.VACATION_SETPOINT), ATTR_VALUE: 12.5},
+        blocking=True,
+    )
+    assert thermostat.setpoint == 12.5
+    assert entry.options["vacation_setpoint"] == 12.5  # persisted
+
+
+async def test_boost_wins_over_vacation_then_back_to_it(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    thermostat: FakeThermostat,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await switch(hass, entry, EntityKey.VACATION, True)
+    await switch(hass, entry, EntityKey.BOOST, True)
+    assert mode(hass, entry) == Mode.BOOST
+    assert thermostat.setpoint == 25.0
+
+    await advance(hass, freezer, timedelta(minutes=120))
+    assert mode(hass, entry) == Mode.VACATION
+    assert thermostat.setpoint == INITIAL_VACATION_SETPOINT
+
+
+async def test_thermostat_off_wins_over_vacation(
+    hass: HomeAssistant, entry: MockConfigEntry, thermostat: FakeThermostat
+) -> None:
+    thermostat.set(HVACMode.OFF, None, Context())
+    await hass.async_block_till_done()
+    await switch(hass, entry, EntityKey.VACATION, True)
+    assert mode(hass, entry) == Mode.OFF
+    assert thermostat.hvac == HVACMode.OFF
+    assert thermostat.setpoint is None

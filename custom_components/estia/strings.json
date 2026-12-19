@@ -47,6 +47,7 @@
           "preheat": "Preheat",
           "manual": "Manual",
           "boost": "Boost",
+          "vacation": "Vacation",
           "paused": "Manual (no expiry)",
           "off": "Off"
         }
@@ -58,6 +59,9 @@
       },
       "boost": {
         "name": "Boost"
+      },
+      "vacation": {
+        "name": "Vacation"
       },
       "preheat": {
         "name": "Preheat on the way home"
@@ -72,6 +76,9 @@
       },
       "preheat_radius": {
         "name": "Preheat radius"
+      },
+      "vacation_setpoint": {
+        "name": "Vacation setpoint"
       }
     },
     "button": {

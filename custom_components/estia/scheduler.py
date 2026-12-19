@@ -88,6 +88,8 @@ class Snapshot(BaseModel):
     away_delay: timedelta
     preheat_enabled: bool
     preheat_radius_km: float
+    vacation_enabled: bool
+    vacation_setpoint: float
     # When the presence sensor went off; None while it is anything but off.
     empty_since: datetime | None
     travellers: tuple[Traveller, ...]
@@ -226,7 +228,10 @@ def decide(snapshot: Snapshot, now: datetime) -> Decision:
     """The mode and target for now. Total: every snapshot has a decision.
 
     Precedence: thermostat off, boost (switched on on purpose: it wins over
-    everything the schedule would do), paused, away, manual hold, slots.
+    everything the schedule would do), vacation (its own setpoint whatever the
+    schedule switch, presence, travellers and holds say; it clears the hold, so
+    switching it off leaves nothing of it behind), paused, away, manual hold,
+    slots.
     """
     boost = snapshot.boost_until if _active(snapshot.boost_until, now) else None
     if snapshot.hvac_off:
@@ -239,6 +244,13 @@ def decide(snapshot: Snapshot, now: datetime) -> Decision:
             target=snapshot.max_setpoint,
             hold_until=snapshot.hold_until,
             boost_until=boost,
+        )
+    if snapshot.vacation_enabled:
+        return Decision(
+            mode=Mode.VACATION,
+            target=snapshot.vacation_setpoint,
+            hold_until=None,
+            boost_until=None,
         )
     if not snapshot.schedule_enabled:
         return Decision(
@@ -274,14 +286,15 @@ def next_wakeup(snapshot: Snapshot, now: datetime) -> datetime | None:
     state change: a slot start, the hold expiring, the away delay elapsing,
     an arrival no longer counting as coming back.
 
-    None when nothing is scheduled (or the schedule is paused or off).
+    None when nothing is scheduled (or the schedule is paused, on vacation, or
+    off): while paused or on vacation only the end of a boost changes the answer.
     """
     if snapshot.hvac_off:
         return None
     candidates: list[datetime] = []
     if snapshot.boost_until is not None and snapshot.boost_until > now:
         candidates.append(snapshot.boost_until)
-    if not snapshot.schedule_enabled:
+    if snapshot.vacation_enabled or not snapshot.schedule_enabled:
         return min(candidates) if candidates else None
     if has_slots(snapshot.profiles, snapshot.week):
         candidates.append(hold_until_after(snapshot.profiles, snapshot.week, now))

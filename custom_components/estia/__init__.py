@@ -9,7 +9,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
 from .card import SchedulePanel, async_register_card, card_digest, schedule_device
-from .const import DAYS_PER_WEEK, DOMAIN, INITIAL_PROFILE_ID
+from .const import DAYS_PER_WEEK, DOMAIN, INITIAL_PROFILE_ID, INITIAL_VACATION_SETPOINT
 from .models import Wiring
 from .naming import async_every_day_name
 from .runtime import EstiaConfigEntry, EstiaRuntime
@@ -34,8 +34,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_migrate_entry(hass: HomeAssistant, entry: EstiaConfigEntry) -> bool:
     """1.1 → 1.2: no boost running. 1.2 → 1.3: the slots become one profile
-    used every day. Returns False for a version from the future, which HA
-    reports as a failed migration."""
+    used every day. 1.3 → 1.4: vacation off, at the initial vacation setpoint.
+    Returns False for a version from the future, which HA reports as a failed
+    migration."""
     if entry.version > 1:
         return False
     if entry.minor_version < 2:
@@ -53,6 +54,16 @@ async def async_migrate_entry(hass: HomeAssistant, entry: EstiaConfigEntry) -> b
         ]
         options["week"] = [INITIAL_PROFILE_ID] * DAYS_PER_WEEK
         hass.config_entries.async_update_entry(entry, options=options, minor_version=3)
+    if entry.minor_version < 4:
+        hass.config_entries.async_update_entry(
+            entry,
+            options={
+                **entry.options,
+                "vacation_enabled": False,
+                "vacation_setpoint": INITIAL_VACATION_SETPOINT,
+            },
+            minor_version=4,
+        )
     return True
 
 

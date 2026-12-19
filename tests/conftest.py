@@ -28,6 +28,7 @@ from custom_components.estia.const import (
     INITIAL_AWAY_DELAY_MIN,
     INITIAL_AWAY_SETPOINT,
     INITIAL_PREHEAT_RADIUS_KM,
+    INITIAL_VACATION_SETPOINT,
 )
 from custom_components.estia.models import StoredState, TravellerSensors, Wiring
 from custom_components.estia.scheduler import Profile, Slot
@@ -149,6 +150,8 @@ def make_entry(proximity: tuple[TravellerSensors, ...]) -> MockConfigEntry:
         away_setpoint=INITIAL_AWAY_SETPOINT,
         away_delay_min=INITIAL_AWAY_DELAY_MIN,
         preheat_radius_km=INITIAL_PREHEAT_RADIUS_KM,
+        vacation_enabled=False,
+        vacation_setpoint=INITIAL_VACATION_SETPOINT,
         hold_until=None,
         boost=None,
         mode=None,
@@ -160,7 +163,7 @@ def make_entry(proximity: tuple[TravellerSensors, ...]) -> MockConfigEntry:
         data=wiring.model_dump(mode="json"),
         options=state.model_dump(mode="json"),
         version=1,
-        minor_version=3,
+        minor_version=4,
     )
 
 

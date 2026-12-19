@@ -1,4 +1,4 @@
-"""Away setpoint, away delay and preheat radius."""
+"""Away setpoint, away delay, preheat radius and vacation setpoint."""
 
 from __future__ import annotations
 
@@ -25,7 +25,9 @@ async def async_setup_entry(
     entry: EstiaConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([AwaySetpoint(entry), AwayDelay(entry), PreheatRadius(entry)])
+    async_add_entities(
+        [AwaySetpoint(entry), AwayDelay(entry), PreheatRadius(entry), VacationSetpoint(entry)]
+    )
 
 
 class AwaySetpoint(EstiaEntity, NumberEntity):
@@ -89,3 +91,24 @@ class PreheatRadius(EstiaEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         await self._runtime.async_set_preheat_radius(value)
+
+
+class VacationSetpoint(EstiaEntity, NumberEntity):
+    """Setpoint while vacation is on."""
+
+    _attr_device_class = NumberDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_native_min_value = SETPOINT_MIN
+    _attr_native_max_value = SETPOINT_MAX
+    _attr_native_step = SETPOINT_STEP
+    _attr_mode = NumberMode.BOX
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, entry: EstiaConfigEntry) -> None:
+        super().__init__(entry, EntityKey.VACATION_SETPOINT)
+
+    def _refresh(self) -> None:
+        self._attr_native_value = self._runtime.state.vacation_setpoint
+
+    async def async_set_native_value(self, value: float) -> None:
+        await self._runtime.async_set_vacation_setpoint(value)

@@ -47,6 +47,7 @@
           "preheat": "Preriscaldo",
           "manual": "Manuale",
           "boost": "Massimo",
+          "vacation": "Vacanza",
           "paused": "Manuale (senza scadenza)",
           "off": "Spento"
         }
@@ -58,6 +59,9 @@
       },
       "boost": {
         "name": "Massimo"
+      },
+      "vacation": {
+        "name": "Vacanza"
       },
       "preheat": {
         "name": "Preriscaldo al rientro"
@@ -72,6 +76,9 @@
       },
       "preheat_radius": {
         "name": "Raggio preriscaldo"
+      },
+      "vacation_setpoint": {
+        "name": "Temperatura vacanza"
       }
     },
     "button": {
