@@ -10,7 +10,8 @@
           "manual": "mdi:hand-back-right",
           "paused": "mdi:pause-circle-outline",
           "off": "mdi:power",
-          "boost": "mdi:fire"
+          "boost": "mdi:fire",
+          "vacation": "mdi:bag-suitcase"
         }
       }
     },
@@ -20,6 +21,9 @@
       },
       "boost": {
         "default": "mdi:fire"
+      },
+      "vacation": {
+        "default": "mdi:bag-suitcase"
       },
       "preheat": {
         "default": "mdi:home-import-outline"
@@ -34,6 +38,9 @@
       },
       "preheat_radius": {
         "default": "mdi:map-marker-distance"
+      },
+      "vacation_setpoint": {
+        "default": "mdi:bag-suitcase"
       }
     },
     "button": {

@@ -35,6 +35,7 @@ NIGHT = Slot(id="d", start=time(22, 30), setpoint=17.0)
 SLOTS = (EVENING, MORNING, NIGHT, DAY)  # deliberately unsorted
 
 AWAY_DELAY = timedelta(minutes=10)
+VACATION_SETPOINT = 14.0
 
 # Heading home for an hour: longer than the away delay, which does not matter.
 NEAR_TOWARDS = Traveller(distance_m=5_000.0, direction=Direction.TOWARDS, direction_since=at(9, 0))
@@ -63,6 +64,7 @@ def snapshot(
     plan: tuple[tuple[Profile, ...], tuple[str, ...]] = every_day(SLOTS),
     empty_since: datetime | None = None,
     preheat_enabled: bool = True,
+    vacation_enabled: bool = False,
     travellers: tuple[Traveller, ...] = (),
     hold_until: datetime | None = None,
     boost_until: datetime | None = None,
@@ -77,6 +79,8 @@ def snapshot(
         away_delay=AWAY_DELAY,
         preheat_enabled=preheat_enabled,
         preheat_radius_km=20.0,
+        vacation_enabled=vacation_enabled,
+        vacation_setpoint=VACATION_SETPOINT,
         empty_since=empty_since,
         travellers=travellers,
         hold_until=hold_until,
@@ -321,6 +325,77 @@ def test_decide_boost(snap: Snapshot, now: datetime, expected: Decision) -> None
     assert decide(snap, now) == expected
 
 
+def vacation(target: float | None = VACATION_SETPOINT) -> Decision:
+    return Decision(mode=Mode.VACATION, target=target, hold_until=None, boost_until=None)
+
+
+@pytest.mark.parametrize(
+    ("snap", "now", "expected"),
+    [
+        # Vacation: its own setpoint, over the slots...
+        (snapshot(vacation_enabled=True), at(10, 0), vacation()),
+        (snapshot(vacation_enabled=True, plan=every_day(())), at(10, 0), vacation()),
+        # ... over the house being empty...
+        (snapshot(vacation_enabled=True, empty_since=at(8, 0)), at(10, 0), vacation()),
+        # ... over someone heading home or just arrived (no preheat)...
+        (
+            snapshot(vacation_enabled=True, empty_since=at(8, 0), travellers=(NEAR_TOWARDS,)),
+            at(10, 0),
+            vacation(),
+        ),
+        (
+            snapshot(
+                vacation_enabled=True, empty_since=at(8, 0), travellers=(arrived(at(10, 0)),)
+            ),
+            at(10, 0),
+            vacation(),
+        ),
+        # ... over a manual hold, which it clears...
+        (snapshot(vacation_enabled=True, hold_until=at(17, 0)), at(10, 0), vacation()),
+        # ... and over a paused schedule.
+        (
+            snapshot(vacation_enabled=True, schedule_enabled=False, hold_until=at(17, 0)),
+            at(10, 0),
+            vacation(),
+        ),
+        # Boost wins over vacation (switched on on purpose)...
+        (
+            snapshot(vacation_enabled=True, boost_until=at(12, 0)),
+            at(10, 0),
+            Decision(mode=Mode.BOOST, target=25.0, hold_until=None, boost_until=at(12, 0)),
+        ),
+        # ... and vacation is back when it ends.
+        (snapshot(vacation_enabled=True, boost_until=at(10, 0)), at(10, 0), vacation()),
+        # Thermostat off wins over vacation: nothing pushed.
+        (
+            snapshot(vacation_enabled=True, hvac_off=True),
+            at(10, 0),
+            Decision(mode=Mode.OFF, target=None, hold_until=None, boost_until=None),
+        ),
+    ],
+)
+def test_decide_vacation(snap: Snapshot, now: datetime, expected: Decision) -> None:
+    assert decide(snap, now) == expected
+
+
+@pytest.mark.parametrize(
+    "snap",
+    [
+        snapshot(hold_until=at(17, 0)),
+        snapshot(hold_until=at(17, 0), empty_since=at(8, 0), travellers=(NEAR_TOWARDS,)),
+        snapshot(hold_until=at(17, 0), schedule_enabled=False),
+        snapshot(empty_since=at(8, 0)),
+    ],
+)
+def test_vacation_off_is_the_decision_without_it(snap: Snapshot) -> None:
+    """Switching vacation off leaves nothing of it behind: no hold, so the
+    decision is the one the house would get had it never been on."""
+    now = at(10, 0)
+    during = decide(snap.model_copy(update={"vacation_enabled": True}), now)
+    after = snap.model_copy(update={"hold_until": during.hold_until})
+    assert decide(after, now) == decide(snap.model_copy(update={"hold_until": None}), now)
+
+
 @pytest.mark.parametrize(
     ("slots", "now", "expected"),
     [
@@ -380,6 +455,20 @@ def test_hold_until_after(slots: tuple[Slot, ...], now: datetime, expected: date
         # Paused or off: nothing to wake for.
         (snapshot(schedule_enabled=False), at(10, 0), None),
         (snapshot(hvac_off=True), at(10, 0), None),
+        # Vacation: no slot start, hold, away delay or arrival changes it...
+        (snapshot(vacation_enabled=True), at(10, 0), None),
+        (snapshot(vacation_enabled=True, hold_until=at(12, 0)), at(10, 0), None),
+        (snapshot(vacation_enabled=True, empty_since=at(9, 55)), at(10, 0), None),
+        (
+            snapshot(
+                vacation_enabled=True, empty_since=at(8, 0), travellers=(arrived(at(9, 55)),)
+            ),
+            at(10, 0),
+            None,
+        ),
+        (snapshot(vacation_enabled=True, schedule_enabled=False), at(10, 0), None),
+        # ... only the end of a boost does.
+        (snapshot(vacation_enabled=True, boost_until=at(12, 0)), at(10, 0), at(12, 0)),
     ],
 )
 def test_next_wakeup(snap: Snapshot, now: datetime, expected: datetime | None) -> None:

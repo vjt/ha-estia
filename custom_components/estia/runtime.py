@@ -211,6 +211,8 @@ class EstiaRuntime:
             away_delay=timedelta(minutes=self.state.away_delay_min),
             preheat_enabled=self.state.preheat_enabled,
             preheat_radius_km=self.state.preheat_radius_km,
+            vacation_enabled=self.state.vacation_enabled,
+            vacation_setpoint=self.state.vacation_setpoint,
             empty_since=self._empty_since(presence),
             travellers=tuple(_parse_traveller(self._hass, pair) for pair in self.wiring.proximity),
             hold_until=self.state.hold_until,
@@ -332,8 +334,10 @@ class EstiaRuntime:
             return
         before, after = _setpoint_of(old), _setpoint_of(new)
         boosting = self.state.boost is not None
+        # Paused, a setpoint set by hand is left alone; on vacation it is not,
+        # whatever the schedule switch says.
         if (
-            (self.state.schedule_enabled or boosting)
+            (self.state.schedule_enabled or boosting or self.state.vacation_enabled)
             and new.context.parent_id is None
             and before is not None
             and after is not None
@@ -343,7 +347,9 @@ class EstiaRuntime:
 
     async def _async_hold(self, context: Context) -> None:
         """A setpoint set by hand ends any boost and, with the schedule on,
-        holds until the next slot starts (paused, it is kept anyway)."""
+        holds until the next slot starts (paused, it is kept anyway). On
+        vacation the decision drops the hold and puts the vacation setpoint
+        back."""
         async with self._lock:
             until = (
                 hold_until_after(self.state.profiles, self.state.week, dt_util.now())
@@ -379,6 +385,14 @@ class EstiaRuntime:
 
     async def async_set_preheat_radius(self, km: float) -> None:
         await self._async_update(preheat_radius_km=km)
+
+    async def async_set_vacation_enabled(self, enabled: bool) -> None:
+        """On: the vacation setpoint over everything but boost and the
+        thermostat off; any hold is dropped. Off: the schedule as it is."""
+        await self._async_update(vacation_enabled=enabled)
+
+    async def async_set_vacation_setpoint(self, value: float) -> None:
+        await self._async_update(vacation_setpoint=value)
 
     async def async_return_to_schedule(self) -> None:
         """Drop the manual hold and apply the schedule now."""

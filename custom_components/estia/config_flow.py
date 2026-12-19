@@ -38,6 +38,7 @@ from .const import (
     INITIAL_PROFILE_ID,
     INITIAL_SLOT_COUNT,
     INITIAL_SLOT_SETPOINT,
+    INITIAL_VACATION_SETPOINT,
     Field,
 )
 from .models import StoredState, Wiring
@@ -84,7 +85,8 @@ class EstiaConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
     # 1.2: options gained boost (see async_migrate_entry).
     # 1.3: slots became day profiles and a week (see async_migrate_entry).
-    MINOR_VERSION = 3
+    # 1.4: options gained vacation (see async_migrate_entry).
+    MINOR_VERSION = 4
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -115,6 +117,8 @@ class EstiaConfigFlow(ConfigFlow, domain=DOMAIN):
                     away_setpoint=INITIAL_AWAY_SETPOINT,
                     away_delay_min=INITIAL_AWAY_DELAY_MIN,
                     preheat_radius_km=INITIAL_PREHEAT_RADIUS_KM,
+                    vacation_enabled=False,
+                    vacation_setpoint=INITIAL_VACATION_SETPOINT,
                     hold_until=None,
                     boost=None,
                     mode=None,

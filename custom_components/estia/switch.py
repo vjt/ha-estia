@@ -1,4 +1,4 @@
-"""Schedule on/off and preheat on/off."""
+"""Schedule, boost, vacation and preheat on/off."""
 
 from __future__ import annotations
 
@@ -18,7 +18,9 @@ async def async_setup_entry(
     entry: EstiaConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([ScheduleSwitch(entry), BoostSwitch(entry), PreheatSwitch(entry)])
+    async_add_entities(
+        [ScheduleSwitch(entry), BoostSwitch(entry), VacationSwitch(entry), PreheatSwitch(entry)]
+    )
 
 
 class ScheduleSwitch(EstiaEntity, SwitchEntity):
@@ -51,6 +53,23 @@ class BoostSwitch(EstiaEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._runtime.async_set_boost(False)
+
+
+class VacationSwitch(EstiaEntity, SwitchEntity):
+    """The vacation setpoint over the slots, presence, preheat and holds,
+    until switched off."""
+
+    def __init__(self, entry: EstiaConfigEntry) -> None:
+        super().__init__(entry, EntityKey.VACATION)
+
+    def _refresh(self) -> None:
+        self._attr_is_on = self._runtime.state.vacation_enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._runtime.async_set_vacation_enabled(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._runtime.async_set_vacation_enabled(False)
 
 
 class PreheatSwitch(EstiaEntity, SwitchEntity):

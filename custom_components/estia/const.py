@@ -16,6 +16,7 @@ class Mode(StrEnum):
     PREHEAT = "preheat"
     MANUAL = "manual"
     BOOST = "boost"
+    VACATION = "vacation"
     PAUSED = "paused"
     OFF = "off"
 
@@ -70,9 +71,11 @@ class EntityKey(StrEnum):
     SCHEDULE = "schedule"
     PREHEAT = "preheat"
     BOOST = "boost"
+    VACATION = "vacation"
     AWAY_SETPOINT = "away_setpoint"
     AWAY_DELAY = "away_delay"
     PREHEAT_RADIUS = "preheat_radius"
+    VACATION_SETPOINT = "vacation_setpoint"
     RESUME = "resume"
     ALL_OFF = "all_off"
 
@@ -117,7 +120,8 @@ class Field(StrEnum):
     AWAY_SETPOINT = "away_setpoint"
 
 
-# Bounds shared by slot setpoints, the away setpoint and the card's stepper.
+# Bounds shared by slot setpoints, the away and vacation setpoints and the
+# card's stepper.
 SETPOINT_MIN: Final = 5.0
 SETPOINT_MAX: Final = 35.0
 SETPOINT_STEP: Final = 0.1
@@ -133,6 +137,7 @@ INITIAL_PROFILE_ID: Final = "default"
 INITIAL_AWAY_SETPOINT: Final = 16.0
 INITIAL_AWAY_DELAY_MIN: Final = 10
 INITIAL_PREHEAT_RADIUS_KM: Final = 20.0
+INITIAL_VACATION_SETPOINT: Final = 14.0
 
 # How long Boost holds the thermostat at its maximum before it ends by itself.
 BOOST_DURATION_MIN: Final = 120
