@@ -44,6 +44,7 @@ const MODE_COLORS: Record<Mode, string> = {
   preheat: "var(--warning-color, #ffa600)",
   manual: "var(--accent-color, #ff9800)",
   boost: "var(--error-color, #db4437)",
+  vacation: "var(--purple-color, #926bc7)",
   paused: "var(--disabled-text-color, #9e9e9e)",
   off: "var(--secondary-text-color, #727272)",
 };
